@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Необычные места Петербурга | Мобильный гид</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f7f9fc;
+            color: #1e2a3e;
+            line-height: 1.4;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px 16px;
+        }
+
+        /* Адаптивные отступы для мобильных */
+        @media (min-width: 768px) {
+            .container {
+                padding: 28px 32px;
+            }
+        }
+
+        .hero {
+            margin-bottom: 24px;
+            text-align: center;
+        }
+        .hero h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #0a2b38;
+            margin-bottom: 6px;
+        }
+        @media (min-width: 768px) {
+            .hero h1 {
+                font-size: 2.5rem;
+            }
+        }
+        .hero p {
+            color: #5f7f9e;
+            font-size: 0.9rem;
+        }
+        @media (min-width: 768px) {
+            .hero p {
+                font-size: 1.1rem;
+            }
+        }
+
+        /* Навигация — скролл на мобильных */
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            background: white;
+            border-radius: 48px;
+            padding: 6px 12px;
+            width: 100%;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: thin;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+            border: 1px solid #eef2f8;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 8px 16px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #4a627a;
+            flex-shrink: 0;
+        }
+        .tab-btn i { margin-right: 6px; }
+        .tab-btn.active {
+            background: #1f6392;
+            color: white;
+            box-shadow: 0 4px 10px rgba(31,99,146,0.2);
+        }
+        @media (min-width: 640px) {
+            .nav-tabs {
+                width: fit-content;
+                overflow-x: visible;
+                padding: 6px 18px;
+                gap: 12px;
+            }
+            .tab-btn {
+                padding: 8px 24px;
+                font-size: 0.95rem;
+            }
+        }
+
+        .page { display: none; animation: fadeIn 0.25s ease; }
+        .page.active-page { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* поиск и фильтры */
+        .search-filter-wrapper {
+            background: white;
+            border-radius: 28px;
+            padding: 16px;
+            margin-bottom: 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+            border: 1px solid #eef2f8;
+        }
+        @media (min-width: 768px) {
+            .search-filter-wrapper {
+                padding: 20px 24px;
+                margin-bottom: 32px;
+            }
+        }
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: #f1f4f9;
+            border-radius: 60px;
+            padding: 8px 16px;
+            margin-bottom: 16px;
+        }
+        .search-box i { color: #8e9eae; margin-right: 10px; font-size: 1rem; }
+        .search-box input {
+            border: none;
+            background: transparent;
+            width: 100%;
+            font-size: 0.9rem;
+            padding: 8px 0;
+            outline: none;
+            font-weight: 500;
+        }
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+        .filter-chip {
+            background: #f0f2f5;
+            border-radius: 40px;
+            padding: 6px 14px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+        }
+        .filter-chip i { margin-right: 4px; font-size: 0.75rem; }
+        @media (min-width: 480px) {
+            .filter-chip { padding: 8px 20px; font-size: 0.85rem; }
+            .filter-chip i { font-size: 0.85rem; }
+        }
+
+        /* Две колонки на планшетах+ */
+        .two-columns {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+        @media (min-width: 900px) {
+            .two-columns {
+                display: grid;
+                grid-template-columns: 0.9fr 1.1fr;
+                gap: 32px;
+            }
+        }
+
+        /* Список мест слева */
+        .places-list {
+            background: transparent;
+            max-height: none;
+            overflow-y: visible;
+            padding-right: 0;
+        }
+        @media (min-width: 900px) {
+            .places-list {
+                max-height: 70vh;
+                overflow-y: auto;
+                padding-right: 8px;
+            }
+        }
+        .place-item {
+            background: white;
+            border-radius: 20px;
+            padding: 12px;
+            margin-bottom: 12px;
+            display: flex;
+            gap: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid #edf2f8;
+        }
+        @media (min-width: 480px) {
+            .place-item { padding: 16px; gap: 16px; }
+        }
+        .place-item.active-item {
+            border: 2px solid #1f6392;
+            background: #ffffff;
+            box-shadow: 0 6px 12px rgba(31,99,146,0.08);
+        }
+        .place-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 16px;
+            background: #f4f7fb;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #1f6392;
+        }
+        @media (min-width: 480px) {
+            .place-icon { width: 60px; height: 60px; font-size: 1.8rem; border-radius: 20px; }
+        }
+        .place-info { flex: 1; }
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .item-name { font-weight: 700; font-size: 1rem; color: #1e2a3e; }
+        @media (min-width: 480px) {
+            .item-name { font-size: 1.1rem; }
+        }
+        .item-fav {
+            background: none;
+            border: none;
+            font-size: 1rem;
+            cursor: pointer;
+            color: #cbd5e1;
+            padding: 4px;
+        }
+        .item-fav.active-fav { color: #f43f5e; }
+        .item-cats { margin: 6px 0; display: flex; gap: 6px; flex-wrap: wrap; }
+        .cat-badge { background: #eff3f6; border-radius: 30px; padding: 2px 8px; font-size: 0.65rem; }
+
+        /* правая детальная карточка */
+        .right-detail { display: flex; flex-direction: column; gap: 20px; }
+        .detail-card {
+            background: white;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.04);
+            border: 1px solid #eef2f8;
+        }
+        .detail-icon-header {
+            background: #f8fafd;
+            padding: 20px;
+            text-align: center;
+            font-size: 2.5rem;
+            color: #1f6392;
+            border-bottom: 1px solid #edf2f8;
+        }
+        @media (min-width: 480px) {
+            .detail-icon-header { padding: 28px; font-size: 3rem; }
+        }
+        .card-header { padding: 16px 20px 0 20px; }
+        @media (min-width: 480px) {
+            .card-header { padding: 20px 24px 0 24px; }
+        }
+        .detail-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        @media (min-width: 480px) {
+            .detail-title { font-size: 1.8rem; }
+        }
+        .detail-fav-btn {
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            cursor: pointer;
+            color: #cbd5e1;
+            padding: 4px;
+        }
+        .detail-fav-btn.active { color: #f43f5e; }
+        .rating-block { margin: 10px 0 6px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .stars { color: #f4b342; font-size: 0.85rem; }
+        .work-time {
+            background: #ecfdf5;
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            color: #2b7a5c;
+        }
+        .card-body { padding: 16px 20px 20px; }
+        @media (min-width: 480px) {
+            .card-body { padding: 16px 24px 24px; }
+        }
+        .detail-desc { margin-bottom: 16px; line-height: 1.45; font-size: 0.9rem; color: #334155; }
+        .detail-address {
+            background: #f8fafc;
+            padding: 10px 12px;
+            border-radius: 20px;
+            margin-bottom: 16px;
+            display: flex;
+            gap: 8px;
+            font-size: 0.85rem;
+            word-break: break-word;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            background: #f1f5f9;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        @media (min-width: 480px) {
+            .action-btn { padding: 10px 20px; font-size: 0.85rem; }
+        }
+        .map-container {
+            border-radius: 20px;
+            overflow: hidden;
+            height: 260px;
+            border: 1px solid #e2edf5;
+        }
+        @media (min-width: 768px) {
+            .map-container { height: 300px; }
+        }
+        #map { height: 100%; width: 100%; }
+
+        /* Дневник — адаптив */
+        .diary-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        @media (min-width: 640px) {
+            .diary-header {
+                flex-direction: row;
+                align-items: center;
+                margin-bottom: 28px;
+            }
+        }
+        .share-actions button {
+            background: #eef2f8;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 40px;
+            font-weight: 500;
+            font-size: 0.8rem;
+            margin-left: 0;
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        @media (min-width: 480px) {
+            .share-actions button { padding: 8px 18px; margin-left: 12px; margin-right: 0; }
+        }
+        .rating-list { display: flex; flex-direction: column; gap: 12px; }
+        .diary-place-card {
+            background: white;
+            border-radius: 20px;
+            padding: 12px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            border-left: 4px solid #1f6392;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        @media (min-width: 640px) {
+            .diary-place-card { padding: 16px 20px; gap: 20px; }
+        }
+        .diary-icon {
+            width: 48px;
+            height: 48px;
+            background: #f1f5f9;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+        }
+        .diary-info { flex: 2; min-width: 140px; }
+        .diary-info h4 { font-size: 1rem; margin-bottom: 4px; }
+        .star-rating { display: flex; gap: 3px; font-size: 1.2rem; cursor: pointer; }
+        .comment-input { padding: 6px 10px; border-radius: 40px; border: 1px solid #e2e8f0; width: 150px; font-size: 0.8rem; }
+        @media (max-width: 480px) {
+            .comment-input { width: 120px; }
+        }
+
+        /* Путешественник — сетка адаптив */
+        .travel-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-top: 20px;
+        }
+        @media (min-width: 480px) {
+            .travel-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+        }
+        @media (min-width: 900px) {
+            .travel-grid { gap: 24px; }
+        }
+        .travel-card {
+            background: white;
+            border-radius: 20px;
+            overflow: hidden;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            border: 1px solid #eef2f8;
+            transition: 0.2s;
+        }
+        .travel-icon {
+            background: #f8fafd;
+            padding: 20px;
+            text-align: center;
+            font-size: 2rem;
+            color: #1f6392;
+            border-bottom: 1px solid #edf2f8;
+        }
+        .travel-info { padding: 14px; }
+        .travel-info h3 { font-size: 1.1rem; margin-bottom: 6px; }
+        .travel-info p { font-size: 0.8rem; margin-bottom: 8px; color: #5f7f9e; }
+
+        /* Модальное окно адаптив */
+        .modal-content {
+            max-width: 92%;
+            padding: 20px;
+            border-radius: 28px;
+        }
+        @media (min-width: 480px) {
+            .modal-content { max-width: 500px; padding: 28px; border-radius: 32px; }
+        }
+        .modal-close {
+            top: 16px;
+            right: 20px;
+            font-size: 1.4rem;
+        }
+        .toast-msg {
+            font-size: 0.75rem;
+            padding: 8px 16px;
+            white-space: nowrap;
+        }
+        @media (max-width: 480px) {
+            .toast-msg { white-space: normal; text-align: center; width: 90%; font-size: 0.7rem; }
+        }
+        footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 0.65rem;
+            color: #8e9eae;
+            border-top: 1px solid #eef2f8;
+            padding-top: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="hero">
+        <h1>🌿 Необычные места Петербурга</h1>
+        <p>Арт-кластеры, кафе с душой, концерты и скрытые локации</p>
+    </div>
+    <div class="nav-tabs">
+        <button class="tab-btn active" data-page="explore"><i class="fas fa-map-marked-alt"></i> Исследовать</button>
+        <button class="tab-btn" data-page="diary"><i class="fas fa-journal-whills"></i> Дневник</button>
+        <button class="tab-btn" data-page="traveler"><i class="fas fa-suitcase-rolling"></i> Туристам</button>
+    </div>
+
+    <!-- ГЛАВНАЯ -->
+    <div id="explorePage" class="page active-page">
+        <div class="search-filter-wrapper">
+            <div class="search-box">
+                <i class="fas fa-search"></i>
+                <input type="text" id="searchInput" placeholder="Поиск по названию...">
+            </div>
+            <div class="filter-group" id="filterGroup">
+                <div class="filter-chip" data-cat="all"><i class="fas fa-globe"></i> Все</div>
+                <div class="filter-chip" data-cat="cafe"><i class="fas fa-mug-hot"></i> Кафе</div>
+                <div class="filter-chip" data-cat="exhibition"><i class="fas fa-palette"></i> Выставки</div>
+                <div class="filter-chip" data-cat="concert"><i class="fas fa-music"></i> Концерты</div>
+                <div class="filter-chip" data-cat="location"><i class="fas fa-map-pin"></i> Локации</div>
+            </div>
+        </div>
+        <div class="two-columns">
+            <div class="places-list" id="placesList"></div>
+            <div class="right-detail">
+                <div class="detail-card" id="detailCard">
+                    <div class="detail-icon-header" id="detailIcon"><i class="fas fa-building"></i></div>
+                    <div class="card-header">
+                        <div class="detail-title"><span id="detailName">Артмуза</span><button class="detail-fav-btn" id="detailFavBtn"><i class="far fa-heart"></i></button></div>
+                        <div class="rating-block"><span class="stars" id="detailStars"></span><span id="detailReviews"></span></div>
+                        <div class="work-time" id="detailWorkTime"></div>
+                    </div>
+                    <div class="card-body">
+                        <div class="detail-desc" id="detailDesc"></div>
+                        <div class="detail-address"><i class="fas fa-location-dot"></i> <span id="detailAddress"></span></div>
+                        <div class="action-buttons">
+                            <button class="action-btn" id="routeBtn"><i class="fas fa-directions"></i> Маршрут</button>
+                            <button class="action-btn" id="moreInfoBtn"><i class="fas fa-info-circle"></i> Подробнее</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="map-container"><div id="map"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ДНЕВНИК -->
+    <div id="diaryPage" class="page">
+        <div class="diary-header">
+            <h2><i class="fas fa-star-of-life"></i> Мои впечатления</h2>
+            <div class="share-actions"><button id="shareDiaryBtn"><i class="fas fa-share-alt"></i> Поделиться</button><button id="importSharedBtn"><i class="fas fa-download"></i> Загрузить</button></div>
+        </div>
+        <div id="diaryList" class="rating-list"></div>
+        <p style="margin-top: 20px; text-align: center; font-size: 0.75rem; color: #7b8c9e;"><i class="fas fa-info-circle"></i> Оценки и заметки сохраняются в вашем браузере</p>
+    </div>
+
+    <!-- ПУТЕШЕСТВЕННИКАМ -->
+    <div id="travelerPage" class="page">
+        <h2 style="margin-bottom: 14px; font-size: 1.3rem;"><i class="fas fa-hotel"></i> Отели, хостелы и сувениры</h2>
+        <div class="travel-grid" id="travelGrid"></div>
+    </div>
+    <footer>✨ Петербург глазами искателей — вдохновляйтесь и делитесь</footer>
+</div>
+
+<!-- Модалка -->
+<div id="infoModal" class="modal">
+    <div class="modal-content">
+        <span class="modal-close">&times;</span>
+        <h3 id="modalTitle"></h3>
+        <div id="modalBody"></div>
+        <button id="modalRouteBtn" class="action-btn" style="margin-top: 20px; width: 100%; justify-content: center;"><i class="fas fa-directions"></i> Построить маршрут</button>
+    </div>
+</div>
+
+<script>
+    // МЕСТА
+    const placesData = [
+        { id:0, name:"Артмуза", desc:"Креативный кластер на Васильевском: выставки, шоурумы, концерты.", address:"13-я линия В.О., 70", workTime:"до 22:00", rating:4.6, reviews:284, coords:[59.9389,30.2766], categories:["exhibition","location"], icon:"fas fa-palette", extraInfo:"🎨 Вход свободный, более 100 событий в месяц. artmuza.spb.ru" },
+        { id:1, name:"Севкабель Порт", desc:"Берег Финского залива: кафе, выставки, летний пляж.", address:"Кожевенная линия,40", workTime:"10:00–23:00", rating:4.7, reviews:612, coords:[59.9399,30.2375], categories:["cafe","location","exhibition"], icon:"fas fa-mug-hot", extraInfo:"☕ Лучшие завтраки, зимой каток. sevcableport.ru" },
+        { id:2, name:"Новая Голландия", desc:"Остров с парком, архитектурой XIX века и событиями.", address:"наб. Адмиралтейского канала,2", workTime:"09:00–22:00", rating:4.8, reviews:1024, coords:[59.9269,30.2901], categories:["cafe","location","exhibition"], icon:"fas fa-tree", extraInfo:"🏛️ Кино под открытым небом, детские площадки. newhollandspb.ru" },
+        { id:3, name:"Музей стрит-арта", desc:"Гигантские муралы на территории завода.", address:"ш. Революции,84", workTime:"12:00–20:00 (ср-вс)", rating:4.5, reviews:398, coords:[59.9738,30.3274], categories:["exhibition","location"], icon:"fas fa-spray-can", extraInfo:"🎭 Экскурсии, мастер-классы. streetartmuseum.ru" },
+        { id:4, name:"Клуб A2", desc:"Легендарная концертная площадка.", address:"пр. Медиков,3", workTime:"кассы до 20:00", rating:4.4, reviews:857, coords:[59.9645,30.3052], categories:["concert","location"], icon:"fas fa-music", extraInfo:"🎤 Расписание на a2club.ru. Атмосфера." }
+    ];
+
+    const travelerPlaces = [
+        { name:"Отель Wawelberg", desc:"Дизайн-отель в центре, 5 мин от Невского", type:"Отель", icon:"fas fa-hotel", address:"Невский пр., 92", coords:[59.9356,30.3342], extra:"Бутик-отель, рейтинг 9.2" },
+        { name:"Сосновый Бор хостел", desc:"Уютный хостел рядом с метро", type:"Хостел", icon:"fas fa-bed", address:"ул. Восстания, 15", coords:[59.9319,30.3611], extra:"Общая кухня, до Невского 10 мин" },
+        { name:"Астория", desc:"Легендарная гостиница у Исаакиевского собора", type:"Отель", icon:"fas fa-crown", address:"ул. Большая Морская, 39", coords:[59.9319,30.3085], extra:"Исторический отель, вид на Исаакий" },
+        { name:"Friends Hostel", desc:"Дружелюбный хостел на Лиговском", type:"Хостел", icon:"fas fa-users", address:"Лиговский пр., 74", coords:[59.9301,30.3603], extra:"Коворкинг, атмосфера" },
+        { name:"Подписные издания", desc:"Книжный магазин с путеводителями", type:"Сувениры", icon:"fas fa-book", address:"Литейный пр., 57", coords:[59.9447,30.3489], extra:"Краеведческая литература, постеры" },
+        { name:"Подарки Петербурга", desc:"Магниты, фарфор, шоколад", type:"Сувениры", icon:"fas fa-gift", address:"Невский пр., 28", coords:[59.9354,30.3268], extra:"Авторские сувениры" },
+        { name:"Артель «Не спать»", desc:"Мастерская со значками и мерчем", type:"Сувениры", icon:"fas fa-tshirt", address:"ул. Рубинштейна, 23", coords:[59.9308,30.3453], extra:"Необычный мерч Петербурга" }
+    ];
+
+    let activeCategory = "all", searchQuery = "";
+    let favorites = JSON.parse(localStorage.getItem("spbFavorites")) || [];
+    let currentPlaceId = 0;
+    let mapInstance = null, currentMarker = null;
+    let personalRatings = JSON.parse(localStorage.getItem("spbPersonalRatings")) || {};
+
+    function saveRatings() { localStorage.setItem("spbPersonalRatings", JSON.stringify(personalRatings)); }
+    function isFavorite(id) { return favorites.includes(id); }
+    function toggleFavorite(id) {
+        if (isFavorite(id)) favorites = favorites.filter(f=>f!==id);
+        else favorites.push(id);
+        localStorage.setItem("spbFavorites", JSON.stringify(favorites));
+        renderPlacesList(); renderDetailCard(currentPlaceId); renderDiary();
+    }
+
+    function getFilteredPlaces() {
+        return placesData.filter(p => {
+            if (activeCategory !== "all" && !p.categories.includes(activeCategory)) return false;
+            if (searchQuery.trim() && !p.name.toLowerCase().includes(searchQuery.toLowerCase()) && !p.desc.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+            return true;
+        });
+    }
+
+    function renderPlacesList() {
+        const filtered = getFilteredPlaces();
+        const container = document.getElementById("placesList");
+        if (!filtered.length) { container.innerHTML = `<div style="padding:30px; text-align:center;">🤷‍♂️ Ничего не найдено</div>`; return; }
+        container.innerHTML = filtered.map(p => `
+            <div class="place-item ${currentPlaceId===p.id ? 'active-item' : ''}" data-id="${p.id}">
+                <div class="place-icon"><i class="${p.icon}"></i></div>
+                <div class="place-info">
+                    <div class="item-header"><span class="item-name">${escapeHtml(p.name)}</span><button class="item-fav ${isFavorite(p.id) ? 'active-fav' : ''}" data-fav="${p.id}"><i class="fa-${isFavorite(p.id) ? 'solid' : 'regular'} fa-heart"></i></button></div>
+                    <div class="item-cats">${p.categories.map(c=>`<span class="cat-badge">${c==='cafe'?'☕ Кафе':c==='exhibition'?'🎨 Выставки':c==='concert'?'🎵 Концерты':'📍 Локации'}</span>`).join('')}</div>
+                    <div>⭐ ${p.rating} (${p.reviews})</div>
+                </div>
+            </div>
+        `).join('');
+        document.querySelectorAll('.place-item').forEach(el => {
+            el.addEventListener('click', (e) => { if(!e.target.closest('.item-fav')) setCurrentPlace(parseInt(el.dataset.id)); });
+        });
+        document.querySelectorAll('.item-fav').forEach(btn => {
+            btn.addEventListener('click', (e) => { e.stopPropagation(); toggleFavorite(parseInt(btn.dataset.fav)); });
+        });
+    }
+
+    function renderDetailCard(id) {
+        const p = placesData.find(p=>p.id===id);
+        if(!p) return;
+        document.getElementById("detailName").innerText = p.name;
+        document.getElementById("detailIcon").innerHTML = `<i class="${p.icon}" style="font-size: 2.5rem;"></i>`;
+        let stars = ''; let full = Math.floor(p.rating);
+        for(let i=0;i<full;i++) stars+='<i class="fas fa-star"></i>';
+        if(p.rating-full>=0.5) stars+='<i class="fas fa-star-half-alt"></i>';
+        for(let i=0;i<5-full-(p.rating-full>=0.5?1:0);i++) stars+='<i class="far fa-star"></i>';
+        document.getElementById("detailStars").innerHTML = stars;
+        document.getElementById("detailReviews").innerHTML = `${p.reviews} отзывов`;
+        document.getElementById("detailWorkTime").innerHTML = p.workTime;
+        document.getElementById("detailDesc").innerHTML = p.desc;
+        document.getElementById("detailAddress").innerHTML = p.address;
+        const favBtn = document.getElementById("detailFavBtn");
+        favBtn.innerHTML = `<i class="fa-${isFavorite(p.id)?'solid':'far'} fa-heart"></i>`;
+        if(isFavorite(p.id)) favBtn.classList.add('active'); else favBtn.classList.remove('active');
+        if(mapInstance){
+            if(currentMarker) mapInstance.removeLayer(currentMarker);
+            currentMarker = L.marker(p.coords).addTo(mapInstance).bindPopup(p.name).openPopup();
+            mapInstance.setView(p.coords, 14);
+        }
+    }
+
+    function setCurrentPlace(id) { currentPlaceId = id; renderPlacesList(); renderDetailCard(currentPlaceId); }
+
+    // карта без атрибуции и флагов
+    function initMap() {
+        mapInstance = L.map('map').setView([59.9311, 30.3609], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '' }).addTo(mapInstance);
+        mapInstance.attributionControl.remove();
+        const start = placesData[0];
+        currentMarker = L.marker(start.coords).addTo(mapInstance).bindPopup(start.name).openPopup();
+        mapInstance.setView(start.coords, 14);
+    }
+
+    let currentModalAddress = "";
+    function showModal(title, body, address) {
+        document.getElementById("modalTitle").innerHTML = title;
+        document.getElementById("modalBody").innerHTML = body;
+        currentModalAddress = address;
+        const modal = document.getElementById("infoModal");
+        modal.style.display = "flex";
+        document.getElementById("modalRouteBtn").onclick = () => {
+            if(currentModalAddress) window.open(`https://yandex.ru/maps/?text=${encodeURIComponent(currentModalAddress)}&mode=routes`, '_blank');
+            else alert("Адрес не указан");
+        };
+    }
+
+    function renderDiary() {
+        const container = document.getElementById("diaryList");
+        if(!container) return;
+        container.innerHTML = placesData.map(place => {
+            const data = personalRatings[place.id] || { visited: false, rating: 0, comment: "" };
+            return `
+                <div class="diary-place-card">
+                    <div class="diary-icon"><i class="${place.icon}"></i></div>
+                    <div class="diary-info"><h4>${escapeHtml(place.name)}</h4><div>📍 ${place.address}</div></div>
+                    <div class="visited-check"><input type="checkbox" class="visit-checkbox" data-id="${place.id}" ${data.visited ? 'checked' : ''}> <span>Посетил</span></div>
+                    <div class="star-rating" data-id="${place.id}">${[1,2,3,4,5].map(i => `<span data-val="${i}" style="cursor:pointer; ${data.rating >= i ? 'color:#f4b342;' : 'color:#e2e8f0;'}">★</span>`).join('')}</div>
+                    <input type="text" class="comment-input" placeholder="Заметка..." data-id="${place.id}" value="${escapeHtml(data.comment || '')}">
+                </div>
+            `;
+        }).join('');
+        document.querySelectorAll('.visit-checkbox').forEach(cb => cb.addEventListener('change', (e) => { const pid = parseInt(cb.dataset.id); if(!personalRatings[pid]) personalRatings[pid]={visited:false,rating:0,comment:""}; personalRatings[pid].visited = cb.checked; saveRatings(); renderDiary(); }));
+        document.querySelectorAll('.star-rating').forEach(div => { const pid = parseInt(div.dataset.id); div.querySelectorAll('span').forEach(span => { span.addEventListener('click', () => { const val = parseInt(span.dataset.val); if(!personalRatings[pid]) personalRatings[pid]={visited:false,rating:0,comment:""}; personalRatings[pid].rating = val; saveRatings(); renderDiary(); }); }); });
+        document.querySelectorAll('.comment-input').forEach(inp => inp.addEventListener('change', (e) => { const pid = parseInt(inp.dataset.id); if(!personalRatings[pid]) personalRatings[pid]={visited:false,rating:0,comment:""}; personalRatings[pid].comment = inp.value; saveRatings(); }));
+    }
+
+    function shareDiary() {
+        const exportData = {};
+        for(let pid in personalRatings) if(personalRatings[pid].visited || personalRatings[pid].rating>0 || personalRatings[pid].comment) exportData[pid] = personalRatings[pid];
+        const url = new URL(window.location.href); url.searchParams.set('shared_diary', encodeURIComponent(JSON.stringify(exportData)));
+        navigator.clipboard.writeText(url.toString()); showToast("✅ Ссылка скопирована!");
+    }
+    function importSharedFromUrl() {
+        const params = new URLSearchParams(window.location.search); const shared = params.get('shared_diary');
+        if(shared) { try { const data = JSON.parse(decodeURIComponent(shared)); for(let pid in data) personalRatings[pid] = data[pid]; saveRatings(); renderDiary(); showToast("✨ Маршрут друга загружен!"); document.querySelector('.tab-btn[data-page="diary"]').click(); } catch(e) {} }
+    }
+    function showToast(msg) { let t = document.createElement('div'); t.className='toast-msg'; t.innerText=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), 3000); }
+
+    function renderTraveler() {
+        const grid = document.getElementById("travelGrid");
+        grid.innerHTML = travelerPlaces.map(item => `
+            <div class="travel-card" data-addr="${escapeHtml(item.address)}" data-name="${escapeHtml(item.name)}" data-desc="${escapeHtml(item.desc)}" data-extra="${escapeHtml(item.extra)}" data-type="${item.type}">
+                <div class="travel-icon"><i class="${item.icon}"></i></div>
+                <div class="travel-info">
+                    <h3>${escapeHtml(item.name)}</h3>
+                    <p>${escapeHtml(item.desc)}</p>
+                    <span class="travel-tag">${item.type}</span> <span><i class="fas fa-map-marker-alt"></i> ${escapeHtml(item.address)}</span>
+                </div>
+            </div>
+        `).join('');
+        document.querySelectorAll('.travel-card').forEach(card => {
+            card.addEventListener('click', () => {
+                const name = card.dataset.name, addr = card.dataset.addr, desc = card.dataset.desc, extra = card.dataset.extra, type = card.dataset.type;
+                const body = `<p><strong>${type}</strong></p><p>📍 ${addr}</p><p>${desc}</p><p><i class="fas fa-info-circle"></i> ${extra}</p>`;
+                showModal(name, body, addr);
+            });
+        });
+    }
+
+    function initFilters() {
+        const chips = document.querySelectorAll('.filter-chip');
+        chips.forEach(ch => ch.addEventListener('click', () => {
+            const cat = ch.dataset.cat;
+            if(activeCategory === cat && cat !== 'all') return;
+            activeCategory = cat;
+            chips.forEach(c=>c.classList.remove('active'));
+            ch.classList.add('active');
+            updateExplore();
+        }));
+        document.getElementById("searchInput").addEventListener('input', (e) => { searchQuery = e.target.value; updateExplore(); });
+    }
+    function updateExplore() {
+        const filtered = getFilteredPlaces();
+        if(filtered.length && !filtered.some(p=>p.id===currentPlaceId)) setCurrentPlace(filtered[0].id);
+        else renderPlacesList();
+        renderDetailCard(currentPlaceId);
+    }
+
+    function escapeHtml(str) { return String(str).replace(/[&<>]/g, function(m){ if(m==='&') return '&amp;'; if(m==='<') return '&lt;'; if(m==='>') return '&gt;'; return m;}); }
+
+    function switchPage(pageId) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+        document.getElementById(pageId+'Page').classList.add('active-page');
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        document.querySelector(`.tab-btn[data-page="${pageId}"]`).classList.add('active');
+        if(pageId === 'diary') renderDiary();
+        else if(pageId === 'traveler') renderTraveler();
+        else if(pageId === 'explore' && mapInstance) setTimeout(()=>mapInstance.invalidateSize(), 100);
+    }
+
+    document.getElementById("routeBtn")?.addEventListener('click',()=>{ let p = placesData.find(p=>p.id===currentPlaceId); if(p) window.open(`https://yandex.ru/maps/?text=${encodeURIComponent(p.address)}&mode=routes`); });
+    document.getElementById("moreInfoBtn")?.addEventListener('click',()=>{ let p = placesData.find(p=>p.id===currentPlaceId); if(p) showModal(p.name, `<p>${p.desc}</p><p><i class="fas fa-clock"></i> ${p.workTime}</p><p>⭐ ${p.rating} (${p.reviews})</p><p>✨ ${p.extraInfo}</p>`, p.address); });
+    document.getElementById("detailFavBtn")?.addEventListener('click',()=>{ toggleFavorite(currentPlaceId); });
+    document.getElementById("shareDiaryBtn")?.addEventListener('click', shareDiary);
+    document.getElementById("importSharedBtn")?.addEventListener('click', () => importSharedFromUrl());
+
+    function setupModal() { const modal = document.getElementById("infoModal"); const closeSpan = document.querySelector(".modal-close"); closeSpan.onclick = () => modal.style.display = "none"; window.onclick = (e) => { if (e.target === modal) modal.style.display = "none"; }; }
+
+    function init() {
+        initMap(); initFilters(); setCurrentPlace(0); renderPlacesList(); renderTraveler(); importSharedFromUrl(); renderDiary(); setupModal();
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.page)));
+        // фикс карты на мобильных при смене вкладки
+        window.addEventListener('resize', () => { if(mapInstance) mapInstance.invalidateSize(); });
+    }
+    init();
+</script>
+</body>
+</html>
